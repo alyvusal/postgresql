@@ -1,0 +1,22 @@
+cluster:
+    # create a new PGDATA folder using PostgreSQL's native initdb command
+    # create an unprivileged user named app
+    # set the password of the latter (app) using the one in the app-secret secret (make sure that username matches the same name of the owner)
+    # create a database called app owned by the app user.
+    initdb:
+      database: app
+      owner: app
+      secret:
+        # Name of the secret containing the initial credentials for the owner of the user database.
+        # If empty a new secret will be created from scratch
+        name: app-secret
+      encoding: UTF8
+      dataChecksums: true
+      localeCollate: 'en_US'
+      localeCType: 'en_US'
+      postInitSQL:
+        - CREATE EXTENSION IF NOT EXISTS vector;
+        - CREATE DATABASE angus
+      # options: []
+      # postInitApplicationSQL: []
+      # postInitTemplateSQL: []

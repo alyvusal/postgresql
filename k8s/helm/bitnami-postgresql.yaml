@@ -1,0 +1,8 @@
+auth:
+  enablePostgresUser: true
+  postgresPassword: "admin123"
+  username: "admin"
+  password: "admin123"
+  database: "minio"
+  replicationUsername: repl_user
+  replicationPassword: "repl_password"

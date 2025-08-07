@@ -1,0 +1,120 @@
+# create a new PGDATA folder using PostgreSQL's native initdb command
+# create an unprivileged user named app
+# set the password of the latter (app) using the one in the app-secret secret (make sure that username matches the same name of the owner)
+# create a database called app owned by the app user.
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: cluster-example
+  namespace: cnpg-system
+spec:
+  instances: 3
+  # imageName: ghcr.io/cloudnative-pg/cloudnative-pg:1.25.1
+  bootstrap:
+    # Bootstrap the cluster taking a physical backup of another compatible PostgreSQL instance
+    # pg_basebackup:
+    #   source: source-db
+    initdb:
+      database: app
+      owner: app
+      secret:
+        name: app-secret
+      encoding: UTF8
+      dataChecksums: true
+      # localeCollate: 'en-US'
+      # localeCType: 'en-US'
+      # options: []
+
+      # Executing Queries After Initialization
+      # list of queries that will be executed once, immediately after the cluster is created and configured
+      # Secrets are processed before ConfigMaps.
+      postInitSQLRefs: {}
+        # secretRefs:
+        #   - name: init-db-secret
+        #     key: init-db.sql
+      postInitApplicationSQLRefs: {} # init script from secret or configmap
+        # secretRefs:
+        #   - name: init-appdb-secret
+        #     key: initapp.sql
+      #   configMapRefs:
+      #   - name: my-configmap
+      #     key: configmap.sql
+      postInitTemplateSQLRefs: {}
+      # runs outside a transaction block
+      postInitSQL:
+        # -- This creates a login role (a "user")
+        # CREATE USER myuser WITH PASSWORD 'mypassword';
+        # -- Same as:
+        # CREATE ROLE myuser WITH LOGIN PASSWORD 'mypassword';
+
+        # Create roles
+        - CREATE ROLE app_role;
+        - CREATE ROLE app1_role;
+        - CREATE ROLE app2_role;
+        - CREATE ROLE app3_role;
+
+        # Create users
+        - CREATE ROLE myappuser WITH LOGIN PASSWORD 'myappuserpass';
+        - CREATE ROLE myappuser1 WITH LOGIN PASSWORD 'myappuser1pass';
+        - CREATE ROLE myappuser2 WITH LOGIN PASSWORD 'myappuser2pass';
+        - CREATE ROLE myappuser3 WITH LOGIN PASSWORD 'myappuser3pass';
+
+        # Grant roles to users
+        - GRANT app_role TO myappuser;
+        - GRANT app1_role TO myappuser1;
+        - GRANT app2_role TO myappuser2;
+        - GRANT app3_role TO myappuser3;
+
+        # Create databases
+        - CREATE DATABASE app OWNER myappuser;
+        - CREATE DATABASE app1 OWNER myappuser1;
+        - CREATE DATABASE app2 OWNER myappuser2;
+        - CREATE DATABASE app3 OWNER myappuser3;
+
+        # Extensions (in the postgres db)
+        - CREATE EXTENSION IF NOT EXISTS vector;
+
+      # runs inside a transaction block
+      # A transaction block in PostgreSQL is a group of one or more SQL statements that
+      # are executed as a single unit of work. It starts with BEGIN (or START TRANSACTION)
+      # and ends with COMMIT (or ROLLBACK if something goes wrong).
+      postInitApplicationSQL:
+        # This runs in the `app` DB
+        - CREATE SCHEMA IF NOT EXISTS readonly_schema;
+        - GRANT USAGE ON SCHEMA readonly_schema TO myappuser;
+        - GRANT SELECT ON ALL TABLES IN SCHEMA public TO myappuser;
+        - GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO myappuser;
+        - ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO myappuser;
+
+      postInitTemplateSQL: []  # The template1 database
+      # postInitApplicationSQL: []
+      # postInitTemplateSQL: []
+
+  storage:
+    size: 1Gi
+  monitoring:
+    enablePodMonitor: false
+
+  # externalClusters:
+  # - name: source-db
+  #   connectionParameters:
+  #     host: source-db.foo.com
+  #     user: streaming_replica
+  #   password:
+  #     name: source-db-replica-user
+  #     key: password
+  # - name: cluster-example
+  #   connectionParameters:
+  #     host: cluster-example-rw.default.svc
+  #     user: streaming_replica
+  #     sslmode: verify-full
+  #   sslKey:
+  #     name: cluster-example-replication
+  #     key: tls.key
+  #   sslCert:
+  #     name: cluster-example-replication
+  #     key: tls.crt
+  #   sslRootCert:
+  #     name: cluster-example-ca
+  #     key: ca.crt
